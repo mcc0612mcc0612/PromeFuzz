@@ -101,8 +101,8 @@ def display_llm_details(
         else:
             click.echo(f"{indent}  API Key: {click.style('Not set', fg='red')}")
 
-        temperature = llm_config.get("temperature", "Not set")
-        click.echo(f"{indent}  Temperature: {temperature}")
+        # temperature = llm_config.get("temperature", "Not set")
+        # click.echo(f"{indent}  Temperature: {temperature}")
 
     elif llm_type in ["ollama", "ollama-reasoning"]:
         click.echo(f"{indent}")

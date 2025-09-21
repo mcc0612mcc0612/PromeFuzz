@@ -177,7 +177,7 @@ def show(config_path: Path, name: str):
 @llm.command(help="Set LLM configuration parameters.")
 @config_path_option()
 @click.option("--model", "-m", help="Set the model name")
-@click.option("--temperature", "-t", type=float, help="Set the temperature (0.0-2.0)")
+# @click.option("--temperature", "-t", type=float, help="Set the temperature (0.0-2.0)")
 @click.option("--max-tokens", type=int, help="Set max tokens (-1 for auto)")
 @click.option("--timeout", type=int, help="Set timeout in seconds")
 @click.option("--retry-times", type=int, help="Set maximum retry times")
@@ -190,7 +190,7 @@ def set(config_path: Path, name: str, **kwargs):
     """Set LLM configuration parameters.
 
     Examples:
-        ./PromeFuzz.py configure llm set mycloud --model gpt-4o --temperature 0.3
+        ./PromeFuzz.py configure llm set mycloud --model gpt-4o # --temperature 0.3
     """
     config_data = load_config_file(config_path)
 
@@ -227,11 +227,11 @@ def set(config_path: Path, name: str, **kwargs):
             continue
 
         # Validate temperature range
-        if param == "temperature" and not (0.0 <= value <= 2.0):
-            logger.critical(
-                f"Invalid temperature value {value}. Temperature must be between 0.0 and 2.0"
-            )
-            sys.exit(1)
+        # if param == "temperature" and not (0.0 <= value <= 2.0):
+        #     logger.critical(
+        #         f"Invalid temperature value {value}. Temperature must be between 0.0 and 2.0"
+        #     )
+        #     sys.exit(1)
 
         config_key = param.replace("-", "_")
 
@@ -371,17 +371,17 @@ def add(config_path: Path, name: str, quiet: bool):
             click.echo("Will use OPENAI_API_KEY environment variable")
 
         # Temperature (for non-reasoning models)
-        if not llm_type.endswith("-reasoning"):
-            temperature = click.prompt(
-                "Temperature (0.0-2.0, press Enter for default)",
-                default=0.5,
-                type=float,
-            )
-            if 0.0 <= temperature <= 2.0:
-                llm_instance["temperature"] = temperature
-            else:
-                click.echo("Temperature out of range, using default 0.5")
-                llm_instance["temperature"] = 0.5
+        # if not llm_type.endswith("-reasoning"):
+        #     temperature = click.prompt(
+        #         "Temperature (0.0-2.0, press Enter for default)",
+        #         default=0.5,
+        #         type=float,
+        #     )
+        #     if 0.0 <= temperature <= 2.0:
+        #         llm_instance["temperature"] = temperature
+        #     else:
+        #         click.echo("Temperature out of range, using default 0.5")
+        #         llm_instance["temperature"] = 0.5
 
     else:  # ollama
         click.echo(f"\n3. {click.style('Ollama Configuration:', fg='yellow')}")

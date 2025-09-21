@@ -400,7 +400,7 @@ class OpenAIClient(LLMClient):
         base_url: str = "https://api.openai.com/v1/",
         api_key: str = "",
         model: str = "gpt-4o",
-        temperature: float = 0.9,
+        # temperature: float = 0.9,
         max_tokens: int = -1,
         timeout: int = 80,
         retry_times: int = 3,
@@ -411,7 +411,7 @@ class OpenAIClient(LLMClient):
         :param base_url: Base URL of the LLM API, default is the OpenAI API
         :param api_key: API key for the LLM API, default is the OPENAI_API_KEY environment variable
         :param model: Model to use, default is gpt-4o
-        :param temperature: Temperature of the LLM, default is 0.9
+        # :param temperature: Temperature of the LLM, default is 0.9
         :param max_tokens: Maximum tokens of the LLM, default is -1(unlimited)
         :param timeout: Timeout for API requests, default is 80 seconds
         :param retry_times: Number of times to retry the API requests, default is 3
@@ -425,7 +425,7 @@ class OpenAIClient(LLMClient):
             )
         except Exception as e:
             raise ValueError("OpenAI API initialization failed") from e
-        self.temperature = temperature
+        # self.temperature = temperature
         self.model = model
         self.max_tokens = max_tokens
         self.retry_times = retry_times
@@ -451,7 +451,7 @@ class OpenAIClient(LLMClient):
             api_params = {
                 "model": self.model,
                 "messages": messages,
-                "temperature": self.temperature,
+                # "temperature": self.temperature,
             }
 
             if self.max_tokens != -1:
@@ -562,7 +562,7 @@ class OpenAIReasoningClient(ReasoningLLMClient):
         base_url: str = "https://api.openai.com/v1/",
         api_key: str = "",
         model: str = "o1",
-        temperature: float = 0.9,
+        # temperature: float = 0.9,
         max_tokens: int = -1,
         timeout: int = 600,
         retry_times: int = 3,
@@ -573,7 +573,7 @@ class OpenAIReasoningClient(ReasoningLLMClient):
         :param base_url: Base URL of the LLM API, default is the OpenAI API
         :param api_key: API key for the LLM API, default is the OPENAI_API_KEY environment variable
         :param model: Model to use, default is o1
-        :param temperature: Temperature of the LLM, default is 0.9
+        # :param temperature: Temperature of the LLM, default is 0.9
         :param max_tokens: Maximum tokens of the LLM, default is -1(unlimited)
         :param timeout: Timeout for API requests, default is 600 seconds
         :param retry_times: Number of times to retry the API requests, default is 3
@@ -587,7 +587,7 @@ class OpenAIReasoningClient(ReasoningLLMClient):
             )
         except Exception as e:
             raise ValueError("OpenAI API initialization failed") from e
-        self.temperature = temperature
+        # self.temperature = temperature
         self.model = model
         self.max_tokens = max_tokens
         self.retry_times = retry_times
@@ -615,7 +615,7 @@ class OpenAIReasoningClient(ReasoningLLMClient):
             api_params = {
                 "model": self.model,
                 "messages": messages,
-                "temperature": self.temperature,
+                # "temperature": self.temperature,
             }
 
             if self.max_tokens != -1:
