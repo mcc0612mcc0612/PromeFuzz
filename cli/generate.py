@@ -138,6 +138,13 @@ If set to -1, the generation will never stop until manually halted. \
     help="The pool size for the parallel generation.",
     show_default=True,
 )
+@click.option(
+    "--use-custom-api",
+    "use_custom_api",
+    is_flag=True,
+    default=False,
+    help="Use custom_api.json next to api.json to limit APIs for generation.",
+)
 @click.argument(
     "functions",
     nargs=-1,
@@ -150,6 +157,7 @@ def generate(
     scale: float,
     clear_state: bool,
     pool_size: int,
+    use_custom_api: bool,
     functions: list[str],
 ):
     """
@@ -251,7 +259,17 @@ def generate(
 
     # load api functions
     try:
-        api_collection = APICollection.load(preprocessor_out_path / "api.pkl")
+        if use_custom_api:
+            custom_pkl = preprocessor_out_path / "custom_api.pkl"
+            logger.info(f"Using custom API list from: {custom_pkl}")
+            if not custom_pkl.is_file():
+                logger.critical(
+                    f"--use-custom-api specified, but custom_api.pkl not found at {custom_pkl}"
+                )
+                sys.exit(1)
+            api_collection = APICollection.load(custom_pkl)
+        else:
+            api_collection = APICollection.load(preprocessor_out_path / "api.pkl")
         # check if the function set size is larger than the total number of functions
         if Scheduler.FUNCTION_SET_SIZE > api_collection.count:
             logger.warning(
