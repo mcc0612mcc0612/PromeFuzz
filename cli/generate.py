@@ -259,6 +259,9 @@ def generate(
 
     # load api functions
     try:
+        # Load the full API collection
+        api_collection = APICollection.load(preprocessor_out_path / "api.pkl") 
+
         if use_custom_api:
             custom_pkl = preprocessor_out_path / "custom_api.pkl"
             logger.info(f"Using custom API list from: {custom_pkl}")
@@ -267,14 +270,19 @@ def generate(
                     f"--use-custom-api specified, but custom_api.pkl not found at {custom_pkl}"
                 )
                 sys.exit(1)
-            api_collection = APICollection.load(custom_pkl)
+            # Load custom API subset for scheduling
+            target_api_collection = APICollection.load(custom_pkl)
+            target_api_count = target_api_collection.count
+            logger.info(f"Loaded {target_api_collection.count} custom APIs out of {api_collection.count} total APIs")
         else:
-            api_collection = APICollection.load(preprocessor_out_path / "api.pkl")
-        # check if the function set size is larger than the total number of functions
+            target_api_collection = api_collection
+            target_api_count = api_collection.count
+
+        # check if the function set size is larger than the total number of available functions
         if Scheduler.FUNCTION_SET_SIZE > api_collection.count:
             logger.warning(
-                f"The function set size ({Scheduler.FUNCTION_SET_SIZE}) is larger than the total number of functions ({api_collection.count})."
-                + "Function set size will be set to the total number of functions."
+                f"The function set size ({Scheduler.FUNCTION_SET_SIZE}) is larger than the total number of available functions ({api_collection.count})."
+                + "Function set size will be set to the available functions."
             )
             Scheduler.FUNCTION_SET_SIZE = api_collection.count
     except Exception as e:
@@ -402,7 +410,8 @@ def generate(
         else Scheduler
     )
     scheduler = scheduler_class(
-        api_collection=api_collection,
+        api_collection=target_api_collection,
+        full_api_collection=api_collection,
         api_incidentals=incidentals,
         complexity=complexity,
         api_order_collection=order_sets,
@@ -439,7 +448,7 @@ def generate(
         # get target functions
         given_functions = []
         for fun_name in functions:
-            if func := api_collection.get_by_name(fun_name):
+            if func := target_api_collection.get_by_name(fun_name):
                 given_functions.extend(func)
             else:
                 logger.error(
@@ -505,20 +514,40 @@ def generate(
         """
         # set progress bar
         scheduler.func_cover_progress_bar = tqdm(
-            total=api_collection.count,
+            total=target_api_count,
             desc=("[ALL-COVER MODE] Generating Fuzz Drivers"),
             unit="tested functions",
             colour="green",
             leave=False,
         )
-        scheduler.func_cover_progress_bar.update(
-            scheduler.statistics.total_tested
-            + len(scheduler.statistics.deprecated_functions)
-        )
+        if use_custom_api:
+            # Custom API mode: only count custom APIs tested/deprecated
+            custom_tested = sum(
+                1 for func in target_api_collection.safe_iter
+                if scheduler.statistics.function_tested.get(func, False)
+            )
+            custom_deprecated = sum(
+                1 for func in target_api_collection.safe_iter
+                if func in scheduler.statistics.deprecated_functions
+            )
+            scheduler.func_cover_progress_bar.update(custom_tested + custom_deprecated)
+        else:
+            # Standard mode: count all functions
+            scheduler.func_cover_progress_bar.update(
+                scheduler.statistics.total_tested
+                + len(scheduler.statistics.deprecated_functions)
+            )
 
         def _stop_condition():
-            if scheduler.all_functions_occurred:
-                return True
+            if use_custom_api:
+                # Custom API mode: check if all custom APIs are tested or deprecated
+                if scheduler.all_target_functions_occurred:
+                    logger.info(f"All {target_api_collection.count} custom APIs have been tested or deprecated.")
+                    return True
+            else:
+                # Standard mode: check if all functions are tested
+                if scheduler.all_functions_occurred:
+                    return True
 
             if scheduler.stagnation_counter < 0 and scheduler.STAGNATION_THRESHOLD > 0:
                 # Stagnation check is enabled and the counter is negative
@@ -549,7 +578,7 @@ def generate(
             )
             target_occurrence = float("inf")
         else:
-            target_occurrence = ceil(api_collection.count * scale)
+            target_occurrence = ceil(target_api_count * scale)
 
         # set progress bar
         scheduler.func_occurrence_progress_bar = tqdm(

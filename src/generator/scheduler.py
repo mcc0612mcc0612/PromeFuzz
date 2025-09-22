@@ -105,18 +105,18 @@ class SchedStatistics:
     The deprecated functions which should not be scheduled
     """
 
-    def __init__(self, api_collection: APICollection):
+    def __init__(self, full_api_collection: APICollection):
         """
         Initialize a empty statistics
 
-        :param api_collection: The API function collection
+        :param full_api_collection: The full API function collection for statistics tracking
         """
         self.order_set_utilized = 0
         self.total_occurrences = 0
         self.total_tested = 0
-        self.function_occurrences = {func: 0 for func in api_collection.safe_iter}
-        self.function_tested = {func: False for func in api_collection.safe_iter}
-        self.function_failed_times = {func: 0 for func in api_collection.safe_iter}
+        self.function_occurrences = {func: 0 for func in full_api_collection.safe_iter}
+        self.function_tested = {func: False for func in full_api_collection.safe_iter}
+        self.function_failed_times = {func: 0 for func in full_api_collection.safe_iter}
         self.deprecated_functions = []
 
 
@@ -167,6 +167,7 @@ class Scheduler:
     def __init__(
         self,
         api_collection: APICollection,
+        full_api_collection: APICollection,
         api_incidentals: Incidentals,
         complexity: Complexity,
         api_order_collection: OrderSetCollection = None,
@@ -178,7 +179,7 @@ class Scheduler:
         """
         Initialize the scheduler
 
-        :param api_collection: API functions from preprocessor
+        :param api_collection: API functions to be scheduled (can be a subset)
         :param api_incidentals: API incidental relationships
         :param complexity: Complexity of the API functions
         :param api_order_collection: API order sets from consumer
@@ -189,6 +190,7 @@ class Scheduler:
         """
         # set the API functions
         self.api_collection = api_collection
+        self.full_api_collection = full_api_collection
         self.api_incidentals = api_incidentals
         self.order_sets = api_order_collection
         self.complexity = complexity
@@ -198,7 +200,7 @@ class Scheduler:
         self._temp_bans: list[FunctionSet] = []
 
         # set statistics
-        self.statistics = SchedStatistics(api_collection)
+        self.statistics = SchedStatistics(full_api_collection)
 
         # set the relevance calculator
         self.relevance = RelevanceCalculator()
@@ -290,10 +292,11 @@ class Scheduler:
                 # record the function as tested
                 self.statistics.total_tested += 1
                 self.statistics.function_tested[func] = True
-                # reset the stagnation counter
-                self.stagnation_counter = self.STAGNATION_THRESHOLD
-                # update the func cover progress bar
-                if self.func_cover_progress_bar is not None:
+                # reset the stagnation counter only if this is a target API (for custom API mode)
+                if func in self.api_collection.safe_iter:
+                    self.stagnation_counter = self.STAGNATION_THRESHOLD
+                # update the func cover progress bar only for target APIs
+                if self.func_cover_progress_bar is not None and func in self.api_collection.safe_iter:
                     self.func_cover_progress_bar.update(1)
 
         with self.lock:
@@ -330,7 +333,8 @@ class Scheduler:
                         f"Function {func.name} has failed to generate more than {self.FUNCTION_FAIL_THRESHOLD} times, deprecated."
                     )
                     self.statistics.deprecated_functions.append(func)
-                    if self.func_cover_progress_bar is not None:
+                    # update the func cover progress bar only for target APIs
+                    if self.func_cover_progress_bar is not None and func in self.api_collection.safe_iter:
                         self.func_cover_progress_bar.update(1)
 
     @property
@@ -344,6 +348,24 @@ class Scheduler:
             self.statistics.total_tested + len(self.statistics.deprecated_functions)
             >= self.api_collection.count
         )
+
+    @property
+    def all_target_functions_occurred(self) -> bool:
+        """
+        Check if all target functions (from api_collection) have been tested or deprecated.
+        This is used for custom API mode where we only want to test specific APIs.
+
+        :return: Whether all target functions have been tested or deprecated
+        """
+        target_tested = sum(
+            1 for func in self.api_collection.safe_iter
+            if self.statistics.function_tested.get(func, False)
+        )
+        target_deprecated = sum(
+            1 for func in self.api_collection.safe_iter
+            if func in self.statistics.deprecated_functions
+        )
+        return target_tested + target_deprecated >= self.api_collection.count
 
     def _get_function_coverage(self, func: APIFunction) -> float:
         """
@@ -455,9 +477,12 @@ class Scheduler:
         # should be <= because of the placeholder
         while function_set.count <= self.FUNCTION_SET_SIZE:
             # check candidate functions
+            # For the first function (base function), use only custom APIs (api_collection)
+            # For subsequent functions, allow full context (full_api_collection)
+            search_collection = self.api_collection if function_set.count == 1 else self.full_api_collection
             candidate_functions = [
                 func
-                for func in self.api_collection.safe_iter
+                for func in search_collection.safe_iter
                 if ((not function_set.has(func)) and (func not in self.banned_APIs))
             ]
             if not candidate_functions:
