@@ -241,19 +241,23 @@ class FunctionReport:
             func,
             occurences,
         ) in gen_state.scheduler_statistics.function_occurrences.items():
-            function_entries[func.loc].occurences = occurences
+            if func.loc in function_entries:
+                function_entries[func.loc].occurences = occurences
 
         for func, is_tested in gen_state.scheduler_statistics.function_tested.items():
-            function_entries[func.loc].is_tested = is_tested
+            if func.loc in function_entries:
+                function_entries[func.loc].is_tested = is_tested
 
         for (
             func,
             failed_times,
         ) in gen_state.scheduler_statistics.function_failed_times.items():
-            function_entries[func.loc].failed_times = failed_times
+            if func.loc in function_entries:
+                function_entries[func.loc].failed_times = failed_times
 
         for func in gen_state.scheduler_statistics.deprecated_functions:
-            function_entries[func.loc].is_deprecated = True
+            if func.loc in function_entries:
+                function_entries[func.loc].is_deprecated = True
 
         return cls(list(function_entries.values()))
 
@@ -734,6 +738,10 @@ class StatsReport:
     ):
         """
         Initialize the statistics report.
+
+        :param state: The generation state.
+        :param api_collection: The target API collection (custom or full).
+        :param driver_out_path: The driver output path.
         """
         self.state = state
         self.api_collection = api_collection

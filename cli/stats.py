@@ -33,9 +33,16 @@ If the libraries.toml contains only one library, you can omit this option.",
 the statistics will be saved to the configured output path of the library.",
     type=click.Path(exists=False, dir_okay=True, path_type=Path),
 )
+@click.option(
+    "--use-custom-api",
+    "use_custom_api",
+    is_flag=True,
+    help="Filter statistics to show only custom APIs used during generation.",
+)
 def stats(
     library_name: str | None,
     output_path: Path | None,
+    use_custom_api: bool,
 ):
     """
     PromeFuzz Stats CLI
@@ -45,17 +52,30 @@ def stats(
 
     # set save file
     lib_output_path = Path(global_vars.library_config["output_path"])
+    filename_suffix = "_custom" if use_custom_api else ""
     if output_path is None:
-        save_file = lib_output_path / f"statistics_for_{global_vars.library_name}.xlsx"
+        save_file = lib_output_path / f"statistics_for_{global_vars.library_name}{filename_suffix}.xlsx"
     else:
-        save_file = output_path / f"statistics_for_{global_vars.library_name}.xlsx"
+        save_file = output_path / f"statistics_for_{global_vars.library_name}{filename_suffix}.xlsx"
     save_file.parent.mkdir(parents=True, exist_ok=True)
 
     # load api collection
     try:
-        api_collection = APICollection.load(
-            lib_output_path / "preprocessor" / "api.pkl"
-        )
+        if use_custom_api:
+            # Load both custom and full API collections for custom API mode
+            custom_pkl = lib_output_path / "preprocessor" / "custom_api.pkl"
+            if not custom_pkl.exists():
+                logger.critical(f"Custom API file not found: {custom_pkl}. Please run generation with --use-custom-api first.")
+                sys.exit(1)
+
+            target_api_collection = APICollection.load(custom_pkl)
+            full_api_collection = APICollection.load(lib_output_path / "preprocessor" / "api.pkl")
+            logger.info(f"Loaded {target_api_collection.count} custom APIs and {full_api_collection.count} total APIs")
+        else:
+            # Normal mode: use full API collection
+            target_api_collection = APICollection.load(lib_output_path / "preprocessor" / "api.pkl")
+            full_api_collection = None
+
     except Exception as e:
         logger.critical(f"Failed to load the API collection: {e}")
         sys.exit(1)
@@ -69,7 +89,7 @@ def stats(
     state = GenerationState.load(state_path)
 
     # synthesize the report
-    report = StatsReport(state, api_collection, lib_output_path / "fuzz_driver")
+    report = StatsReport(state, target_api_collection, lib_output_path / "fuzz_driver")
 
     # save the report
     report.save_report(save_file)
