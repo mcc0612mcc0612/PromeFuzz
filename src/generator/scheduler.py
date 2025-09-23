@@ -357,15 +357,11 @@ class Scheduler:
 
         :return: Whether all target functions have been tested or deprecated
         """
-        target_tested = sum(
+        target_occurred = sum(
             1 for func in self.api_collection.safe_iter
-            if self.statistics.function_tested.get(func, False)
+            if (self.statistics.function_tested.get(func, False) or func in self.statistics.deprecated_functions)
         )
-        target_deprecated = sum(
-            1 for func in self.api_collection.safe_iter
-            if func in self.statistics.deprecated_functions
-        )
-        return target_tested + target_deprecated >= self.api_collection.count
+        return target_occurred >= self.api_collection.count
 
     def _get_function_coverage(self, func: APIFunction) -> float:
         """
